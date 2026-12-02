@@ -1,0 +1,30 @@
+{
+  "model": "google/flan-t5-small",
+  "train_records": 41875,
+  "validation_records": 5243,
+  "epochs": 3,
+  "batch_size": 1,
+  "grad_accum": 8,
+  "lr": 0.0003,
+  "seed": 42,
+  "warmup_steps": 942,
+  "total_optimizer_steps": 15705,
+  "max_input": 128,
+  "max_target": 16,
+  "labels": [
+    "adhd",
+    "anxiety",
+    "bipolar",
+    "bpd",
+    "depression",
+    "none",
+    "ocd",
+    "ptsd"
+  ],
+  "instruction_prefix": "Classify the following mental health text into exactly one category: adhd, anxiety, bipolar, bpd, depression, none, ocd, ptsd. Return only the category name. Text: ",
+  "best_validation_macro_f1": 0.7965709089217616,
+  "training_runtime_seconds": 24129.3604076,
+  "peak_gpu_allocated_mb": 1484.19091796875,
+  "bf16": true,
+  "parameter_count": 76961152
+}

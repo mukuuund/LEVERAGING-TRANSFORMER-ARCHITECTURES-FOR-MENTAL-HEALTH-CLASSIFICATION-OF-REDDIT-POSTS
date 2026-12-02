@@ -1,0 +1,29 @@
+[
+  {
+    "split": "train",
+    "raw_rows": 42113,
+    "after_within_split_dedup": 41901,
+    "after_cross_split_dedup": 41875,
+    "final_rows": 41875,
+    "rows_removed": 238,
+    "percent_removed": 0.5651461543941301
+  },
+  {
+    "split": "validation",
+    "raw_rows": 5265,
+    "after_within_split_dedup": 5252,
+    "after_cross_split_dedup": 5243,
+    "final_rows": 5243,
+    "rows_removed": 22,
+    "percent_removed": 0.41785375118708457
+  },
+  {
+    "split": "test",
+    "raw_rows": 5264,
+    "after_within_split_dedup": 5250,
+    "after_cross_split_dedup": 5250,
+    "final_rows": 5250,
+    "rows_removed": 14,
+    "percent_removed": 0.26595744680851063
+  }
+]

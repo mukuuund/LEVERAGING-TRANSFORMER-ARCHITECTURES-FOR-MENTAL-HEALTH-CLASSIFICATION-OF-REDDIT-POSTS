@@ -1,0 +1,62 @@
+[
+  {
+    "Metric": "Parameters",
+    "T5-Small": 76961152,
+    "FLAN-T5-Small": 76961152,
+    "Difference": 0
+  },
+  {
+    "Metric": "Accuracy",
+    "T5-Small": 0.8102857142857143,
+    "FLAN-T5-Small": 0.8007619047619048,
+    "Difference": -0.00952380952380949
+  },
+  {
+    "Metric": "Macro Precision",
+    "T5-Small": 0.8115901831018468,
+    "FLAN-T5-Small": 0.7991619960319196,
+    "Difference": -0.01242818706992721
+  },
+  {
+    "Metric": "Macro Recall",
+    "T5-Small": 0.7970074586255578,
+    "FLAN-T5-Small": 0.7873532151412511,
+    "Difference": -0.009654243484306657
+  },
+  {
+    "Metric": "Macro-F1",
+    "T5-Small": 0.8010982042877853,
+    "FLAN-T5-Small": 0.7906263423267584,
+    "Difference": -0.010471861961026896
+  },
+  {
+    "Metric": "Weighted-F1",
+    "T5-Small": 0.8118303767696179,
+    "FLAN-T5-Small": 0.8014069636917137,
+    "Difference": -0.010423413077904176
+  },
+  {
+    "Metric": "Test Loss",
+    "T5-Small": 0.18791719196696796,
+    "FLAN-T5-Small": 0.20310273750578542,
+    "Difference": 0.015185545538817458
+  },
+  {
+    "Metric": "Invalid Rate",
+    "T5-Small": 0.0,
+    "FLAN-T5-Small": 0.0,
+    "Difference": 0.0
+  },
+  {
+    "Metric": "Inference ms/sample",
+    "T5-Small": 90.2564238857144,
+    "FLAN-T5-Small": 85.75425270476192,
+    "Difference": -4.502171180952473
+  },
+  {
+    "Metric": "Training Time (s)",
+    "T5-Small": 23523.2570848,
+    "FLAN-T5-Small": 24129.3604076,
+    "Difference": 606.1033228000015
+  }
+]

@@ -1,0 +1,138 @@
+{
+  "train_shape": [
+    42113,
+    5
+  ],
+  "validation_shape": [
+    5265,
+    5
+  ],
+  "test_shape": [
+    5264,
+    5
+  ],
+  "columns": [
+    "text",
+    "label",
+    "label_name",
+    "word_count",
+    "char_count"
+  ],
+  "label_counts": {
+    "none": 7044,
+    "adhd": 6280,
+    "bpd": 5667,
+    "anxiety": 5581,
+    "ptsd": 5028,
+    "depression": 4902,
+    "ocd": 4068,
+    "bipolar": 3543
+  },
+  "missing_values": {
+    "train": {
+      "missing_text": 0,
+      "empty_text": 0,
+      "missing_labels": 0
+    },
+    "validation": {
+      "missing_text": 0,
+      "empty_text": 0,
+      "missing_labels": 0
+    },
+    "test": {
+      "missing_text": 0,
+      "empty_text": 0,
+      "missing_labels": 0
+    }
+  },
+  "empty_text_counts": {
+    "train": 0,
+    "validation": 0,
+    "test": 0
+  },
+  "duplicate_counts": {
+    "train": 199,
+    "validation": 13,
+    "test": 14
+  },
+  "cross_split_overlap_counts": {
+    "train_val": 15,
+    "train_test": 17,
+    "val_test": 9
+  },
+  "conflicting_label_overlap_counts": 2,
+  "word_count_statistics": {
+    "count": 42113.0,
+    "mean": 168.5584736304704,
+    "std": 134.33573260452724,
+    "min": 20.0,
+    "50%": 127.0,
+    "75%": 210.0,
+    "90%": 337.0,
+    "95%": 449.0,
+    "99%": 693.0,
+    "max": 918.0
+  },
+  "char_count_statistics": {
+    "count": 42113.0,
+    "mean": 904.8561251869969,
+    "std": 724.812761157175,
+    "min": 108.0,
+    "50%": 678.0,
+    "75%": 1128.0,
+    "90%": 1808.800000000003,
+    "95%": 2418.0,
+    "99%": 3742.0,
+    "max": 5626.0
+  },
+  "explicit_condition_mentions": [
+    {
+      "label": "adhd",
+      "class_total": 6280,
+      "explicit_name_mentions": 3488,
+      "percentage_of_class_with_explicit_name": 55.54140127388535
+    },
+    {
+      "label": "anxiety",
+      "class_total": 5581,
+      "explicit_name_mentions": 4259,
+      "percentage_of_class_with_explicit_name": 76.31248880129009
+    },
+    {
+      "label": "bipolar",
+      "class_total": 3543,
+      "explicit_name_mentions": 1256,
+      "percentage_of_class_with_explicit_name": 35.45018346034434
+    },
+    {
+      "label": "bpd",
+      "class_total": 5667,
+      "explicit_name_mentions": 2231,
+      "percentage_of_class_with_explicit_name": 39.3682724545615
+    },
+    {
+      "label": "depression",
+      "class_total": 4902,
+      "explicit_name_mentions": 2017,
+      "percentage_of_class_with_explicit_name": 41.146470828233376
+    },
+    {
+      "label": "none",
+      "class_total": 7044,
+      "explicit_name_mentions": 0,
+      "percentage_of_class_with_explicit_name": 0.0
+    },
+    {
+      "label": "ocd",
+      "class_total": 4068,
+      "explicit_name_mentions": 2763,
+      "percentage_of_class_with_explicit_name": 67.92035398230088
+    },
+    {
+      "label": "ptsd",
+      "class_total": 5028,
+      "explicit_name_mentions": 2404,
+      "percentage_of_class_with_explicit_name": 47.812251392203656
+    }
+  ]
+}

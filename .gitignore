@@ -1,0 +1,86 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Jupyter and Anaconda generated files
+.ipynb_checkpoints/
+.virtual_documents/
+anaconda_projects/
+
+# Original dataset
+/Dataset/
+/data/*
+!/data/README.md
+
+# Allow processed datasets
+*.parquet
+!/processed/*.parquet
+
+# Trained models
+/models/
+
+# Model checkpoints and weights
+checkpoints/
+checkpoint-*/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+*.onnx
+
+# Individual model predictions
+/results/**/predictions/
+test_predictions.csv
+masked_test_predictions.csv
+prediction_changes.csv
+
+# Sensitive preprocessing records
+removed_cross_split_overlaps.csv
+removed_within_split_duplicates.csv
+within_split_conflicting_duplicates.csv
+
+# Compressed archives
+*.rar
+*.zip
+*.7z
+*.tar.gz
+
+# Training caches
+.cache/
+huggingface_cache/
+wandb/
+runs/
+lightning_logs/
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Credentials
+.env
+.env.*
+!.env.example
+secrets.json
+
+# IDE settings
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.bak
+
+# Operating system files
+.DS_Store
+Thumbs.db
+/tore --staged .

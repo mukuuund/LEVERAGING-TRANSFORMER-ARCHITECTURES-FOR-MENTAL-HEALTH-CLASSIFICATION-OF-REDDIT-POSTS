@@ -1,0 +1,36 @@
+{
+  "n": 2385,
+  "original": {
+    "accuracy": 0.8587002096436058,
+    "macro_precision": 0.8077864091431886,
+    "macro_recall": 0.8678174032281751,
+    "macro_f1": 0.8264991833233282,
+    "weighted_precision": 0.8636394880849936,
+    "weighted_recall": 0.8587002096436058,
+    "weighted_f1": 0.8601315858217625,
+    "invalid_generated_labels": 0,
+    "invalid_rate": 0.0
+  },
+  "masked": {
+    "accuracy": 0.5635220125786163,
+    "macro_precision": 0.5163608937341851,
+    "macro_recall": 0.6074588294763276,
+    "macro_f1": 0.5188931156386056,
+    "weighted_precision": 0.582556917177054,
+    "weighted_recall": 0.5635220125786163,
+    "weighted_f1": 0.5664011890889831,
+    "invalid_generated_labels": 0,
+    "invalid_rate": 0.0
+  },
+  "accuracy_drop": 0.2951781970649895,
+  "macro_f1_drop": 0.30760606768472254,
+  "tokenized_input_changed": 1863,
+  "modified_but_truncated_away": 522,
+  "predictions_changed": 813,
+  "predictions_changed_percentage": 34.088050314465406,
+  "correct_to_incorrect": 738,
+  "incorrect_to_correct": 34,
+  "stayed_correct": 1310,
+  "stayed_incorrect": 303,
+  "invalid_generated_labels": 0
+}

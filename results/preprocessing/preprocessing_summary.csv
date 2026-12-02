@@ -1,0 +1,4 @@
+split,raw_rows,after_within_split_dedup,after_cross_split_dedup,final_rows,rows_removed,percent_removed
+train,42113,41901,41875,41875,238,0.5651461543941301
+validation,5265,5252,5243,5243,22,0.41785375118708457
+test,5264,5250,5250,5250,14,0.26595744680851063

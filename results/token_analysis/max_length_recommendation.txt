@@ -1,0 +1,2 @@
+Recommended MAX_LENGTH: 512
+Based on the analysis, 512 is recommended because it covers the large majority without excessive computational cost.

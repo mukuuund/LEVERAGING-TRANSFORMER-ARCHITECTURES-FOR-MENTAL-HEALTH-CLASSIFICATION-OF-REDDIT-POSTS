@@ -1,0 +1,29 @@
+{
+  "model": "google/t5-v1_1-small",
+  "train_records": 41875,
+  "validation_records": 5243,
+  "epochs": 3,
+  "batch_size": 1,
+  "grad_accum": 8,
+  "lr": 0.0003,
+  "seed": 42,
+  "warmup_steps": 942,
+  "total_optimizer_steps": 15705,
+  "max_input": 128,
+  "max_target": 16,
+  "labels": [
+    "adhd",
+    "anxiety",
+    "bipolar",
+    "bpd",
+    "depression",
+    "none",
+    "ocd",
+    "ptsd"
+  ],
+  "best_validation_macro_f1": 0.8015890912264189,
+  "training_runtime_seconds": 23523.2570848,
+  "peak_gpu_allocated_mb": 1484.19091796875,
+  "bf16": true,
+  "parameter_count": 76961152
+}

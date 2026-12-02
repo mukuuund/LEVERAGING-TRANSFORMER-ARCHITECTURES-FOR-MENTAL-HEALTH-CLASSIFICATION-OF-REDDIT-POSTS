@@ -1,385 +1,958 @@
 # Comparative Analysis of Transformer Architectures for Eight-Class Mental Health Text Classification
 
-**University Major Research Project**  
-*Benchmarking Encoder-Only, Decoder-Only, and Encoder-Decoder Deep Transformer Architectures on Multiclass Mental-Health-Related Social Media Discourse*
+![Python](https://img.shields.io/badge/Python-3.12-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-Deep%20Learning-orange)
+![Hugging Face](https://img.shields.io/badge/Hugging%20Face-Transformers-yellow)
+![CUDA](https://img.shields.io/badge/NVIDIA-CUDA-green)
+![Models](https://img.shields.io/badge/Models-6-blue)
+![Classes](https://img.shields.io/badge/Classes-8-purple)
+![Status](https://img.shields.io/badge/Status-Completed-success)
+
+University Major-1 Research Project
+
+A comparative study of Encoder-Only, Decoder-Only and Encoder-Decoder transformer architectures for mental health text classification, computational efficiency and robustness under keyword masking.
 
 ---
 
-## 1. Executive Summary
+## Table of Contents
 
-This repository contains the complete experimental framework and empirical evaluation for an eight-class mental health text classification benchmark. The study investigates how architectural inductive biases—specifically comparing **Encoder-Only** (BERT, RoBERTa), **Decoder-Only** (OPT, SmolLM2), and **Encoder-Decoder** (T5-v1.1-Small, FLAN-T5-Small) Transformers—affect multi-class classification accuracy, per-condition discrimination, computational latency, and hardware feasibility when constrained to consumer-grade local hardware (NVIDIA GeForce RTX 3050 Laptop GPU, 4 GB VRAM).
-
-### Key Empirical Findings
-
-1. **Top Overall Performance:** **SmolLM2-135M** (Decoder-only) achieved the highest overall test accuracy (**85.37%**) and test Macro-F1 (**0.8445**), demonstrating that modern decoder architectural refinements (Grouped-Query Attention, high-quality pretraining data) translate effectively into sequence classification tasks.
-2. **Encoder Competitiveness:** **RoBERTa-base** (Encoder-only) followed closely with **85.24%** test accuracy and **0.8436** Macro-F1, while offering the lowest inference latency (**12.1 ms/sample**) and the fastest training convergence (**1.70 hours**).
-3. **Generative Text-to-Text Tradeoffs:** Both encoder-decoder models (**T5-v1.1-Small** at **81.03%** accuracy / **0.8011** Macro-F1; **FLAN-T5-Small** at **80.08%** accuracy / **0.7906** Macro-F1) maintained a **0.0% invalid label rate** (100% adherence to allowed label grammar across all 5,250 test samples). However, their generative text-to-text formulation exhibited higher inference latency (~85–90 ms/sample) and lower boundary margin separation compared to discriminative classification heads.
-4. **Instruction-Tuning Dynamics (T5-Small vs. FLAN-T5-Small):** Pretrained instruction fine-tuning in FLAN-T5-Small did not outperform standard T5-v1.1-Small under full in-domain fine-tuning ($\Delta = -1.05\%$ Macro-F1). This difference is primarily attributed to the **Instruction Token Tax**: formatting the prompt with explicit task instructions consumed 49 tokens out of the 128-token budget, leaving only 79 tokens for user text (compared to 123 tokens in T5-Small) and truncating clinically informative narrative content.
-5. **Clinical Comorbidity Reflection:** Across all six architectures, misclassifications systematically mirrored clinical psychiatric comorbidity axes (Depression $\leftrightarrow$ Anxiety, BPD $\leftrightarrow$ Depression, Bipolar $\leftrightarrow$ Depression), whereas the healthy control class (`none`) achieved near-perfect discrimination (>0.987–0.994 F1).
-
----
-
-## 2. Experimental Setup & Dataset Specification
-
-### 2.1 Dataset Partitioning & Integrity
-The benchmark utilizes a cleaned, strictly leak-free stratified split of mental health social media posts. All models were evaluated on the identical test split:
-
-| Dataset Split | File Path | Record Count | Percentage | Integrity Verification |
-|---|---|---|---|---|
-| **Training** | `processed/train_clean.parquet` | 41,875 | 80.0% | Stratified; Cross-split overlaps removed |
-| **Validation** | `processed/validation_clean.parquet` | 5,243 | 10.0% | Leak-free tuning set |
-| **Test** | `processed/test_clean.parquet` | 5,250 | 10.0% | Strictly held-out test split |
-| **Total** | | **52,368** | **100.0%** | Preprocessing hashes locked |
-
-### 2.2 Target Taxonomy (8 Classes)
-The task comprises eight mutually exclusive target categories derived from community discourse:
-1. `adhd` (Attention-Deficit/Hyperactivity Disorder)
-2. `anxiety` (Generalized Anxiety Disorder / Panic)
-3. `bipolar` (Bipolar Disorder - depressive and manic cycles)
-4. `bpd` (Borderline Personality Disorder / Emotion Dysregulation)
-5. `depression` (Major Depressive Disorder)
-6. `none` (Healthy control / everyday non-clinical discourse)
-7. `ocd` (Obsessive-Compulsive Disorder)
-8. `ptsd` (Post-Traumatic Stress Disorder)
-
-*Important Disclaimer:* Predictions represent linguistic text classification labels from online self-reports, not formal clinical psychiatric diagnoses.
+- [Project Overview](#project-overview)
+- [Research Objectives](#research-objectives)
+- [Dataset](#dataset)
+- [Implemented Models](#implemented-models)
+- [System Workflow](#system-workflow)
+- [Technologies Used](#technologies-used)
+- [Experimental Setup](#experimental-setup)
+- [Training Configuration](#training-configuration)
+- [Model Evaluation](#model-evaluation)
+- [Experimental Results](#experimental-results)
+- [Computational Performance](#computational-performance)
+- [Keyword Masking Experiment](#keyword-masking-experiment)
+- [Key Findings](#key-findings)
+- [Repository Structure](#repository-structure)
+- [Installation and Setup](#installation-and-setup)
+- [Model Training](#model-training)
+- [Running the Keyword Masking Experiment](#running-the-keyword-masking-experiment)
+- [Limitations](#limitations)
+- [Future Scope](#future-scope)
+- [Ethical Considerations](#ethical-considerations)
+- [Conclusion](#conclusion)
 
 ---
 
-## 3. Essential Metrics for Model Comparison
+## Project Overview
 
-Evaluation strictly prioritizes metrics that reflect both balanced per-class discrimination and practical deployability:
+Social media platforms contain large amounts of textual data through which individuals express their emotions, experiences and mental health-related concerns.
 
-| Metric | Evaluation Priority | Research Significance |
-|---|---|---|
-| **Macro-F1** | Very High | Primary benchmark metric; computes unweighted average of F1 across all 8 classes to penalize models that sacrifice minority classes. |
-| **Test Accuracy** | Very High | Overall percentage of correctly assigned samples across the entire 5,250 test cohort. |
-| **Per-Class F1-Score** | Very High | Reveals model-specific strengths and blind spots across individual psychiatric conditions. |
-| **Per-Class Recall** | Very High | Critical clinical sensitivity indicator: measures the percentage of true condition instances detected. |
-| **Per-Class Precision** | Very High | Reliability indicator: measures how often a predicted condition is actually correct. |
-| **Confusion Matrix** | Very High | Uncovers systematic inter-class boundary confusion and symptomatic overlaps. |
-| **Weighted-F1** | High | Overall F1 score weighted by class prevalence in the test cohort. |
-| **Macro Precision / Recall** | High | Macro-averaged indicators of overall precision-recall balance. |
-| **Validation Loss** | Medium | Measures generalizability and convergence stability during training. |
-| **Inference Latency** | Medium | Per-sample latency determining feasibility for real-time triage systems. |
-| **Model Parameters** | Medium | Parameter count determining memory footprint and efficiency. |
-| **GPU Memory Usage** | Medium | Peak VRAM consumption ensuring reproducibility on entry-level hardware (4GB limit). |
-| **Training Duration** | Medium | Total wall-clock time required for 3 full fine-tuning epochs. |
-| **Invalid Output Rate** | High (Generative) | For text-to-text models (T5, FLAN-T5), measures rate of generated text outside permitted label grammar. |
+However, identifying mental health-related categories from social media text is challenging due to informal language, overlapping linguistic patterns, class imbalance and context-dependent expressions.
 
----
+This project presents an experimental Natural Language Processing (NLP) framework for classifying mental health-related social media text into eight categories.
 
-## 4. Multi-Model Experimental Results
+Six pretrained transformer models representing three major architectural families are fine-tuned and evaluated using consistent dataset partitions.
 
-### 4.1 Global Performance Comparison (6 Models)
+The project additionally investigates whether these models depend heavily on explicit mental health condition-related keywords by conducting a keyword-masking ablation study.
 
-All models were fine-tuned for 3 epochs with AdamW, linear learning-rate warmup schedules, and best-checkpoint selection based on Validation Macro-F1:
+The study focuses on three primary aspects:
 
-| Model | Architecture Family | Total Params | Max Seq Len | Val Macro-F1 | Test Accuracy | Test Macro-F1 | Test Weighted-F1 | Test Macro-P | Test Macro-R | Training Time | Inference Latency | Peak VRAM | Invalid Rate |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **BERT-base** | Encoder-only | 110.0M | 512 | 0.8551 | 84.97% | 0.8411 | 0.8500 | 0.8422 | 0.8406 | 1h 44m (6,236s) | ~12.4 ms/sample | ~2.1 GB | 0.0% |
-| **RoBERTa-base** | Encoder-only | 125.0M | 512 | **0.8618** | 85.24% | 0.8436 | 0.8526 | 0.8447 | 0.8430 | **1h 42m (6,109s)** | **~12.1 ms/sample** | ~2.2 GB | 0.0% |
-| **OPT-125M** | Decoder-only | 125.2M | 512 | 0.8552 | 85.14% | 0.8423 | 0.8512 | 0.8435 | 0.8414 | 2h 56m (10,563s) | ~27.7 ms/sample | ~2.0 GB | 0.0% |
-| **SmolLM2-135M** | Decoder-only | 134.5M | 512 | 0.8531 | **85.37%** | **0.8445** | **0.8535** | **0.8450** | **0.8450** | 5h 29m (19,754s) | ~27.7 ms/sample | ~2.0 GB | 0.0% |
-| **T5-v1.1-Small** | Encoder-Decoder | **76.9M** | 128 | 0.8016 | 81.03% | 0.8011 | 0.8118 | 0.8116 | 0.7970 | 6h 32m (23,523s) | ~90.3 ms/sample | **~1.5 GB** | **0.0% (0/5,250)** |
-| **FLAN-T5-Small** | Encoder-Decoder (Instruction) | **76.9M** | 128 | 0.7966 | 80.08% | 0.7906 | 0.8014 | 0.7992 | 0.7874 | 6h 42m (24,129s) | ~85.8 ms/sample | **~1.5 GB** | **0.0% (0/5,250)** |
+- Classification performance
+- Computational efficiency
+- Robustness to keyword masking
+
+All six models were trained and evaluated locally using an NVIDIA GeForce RTX 3050 Laptop GPU with 4 GB VRAM.
+
+> **Disclaimer:** This project is intended for academic research and experimental text classification. It is not a clinical diagnostic system.
 
 ---
 
-### 4.2 Head-to-Head Analysis: T5-Small vs. FLAN-T5-Small
+## Research Objectives
 
-To test whether instruction pretraining improves in-domain psychiatric text classification, **FLAN-T5-Small** (`google/flan-t5-small`) was trained under identical hyperparameters (3 epochs, lr=3e-4, batch=1, grad_accum=8, BF16, RTX 3050):
+- Prepare and preprocess labelled mental health-related social media data.
+- Develop an eight-class mental health text classification framework.
+- Implement six pretrained transformer models across three architectural families.
+- Compare Encoder-Only, Decoder-Only and Encoder-Decoder architectures.
+- Evaluate classification performance using standard machine learning metrics.
+- Analyze training duration, inference latency and computational requirements.
+- Investigate model sensitivity to explicit condition-related keywords.
+- Compare model performance before and after keyword masking.
+- Identify the strengths, limitations and trade-offs of the implemented models.
 
-| Metric | T5-v1.1-Small | FLAN-T5-Small | Difference ($\Delta = \text{FLAN} - \text{T5}$) | Percentage Change |
-|---|---|---|---|---|
-| **Parameters** | 76,961,152 | 76,961,152 | 0 | 0.0% |
-| **Test Accuracy** | **81.03%** (0.810286) | 80.08% (0.800762) | -0.009524 | -0.95% |
-| **Macro Precision** | **0.8116** (0.811590) | 0.7992 (0.799162) | -0.012428 | -1.24% |
-| **Macro Recall** | **0.7970** (0.797007) | 0.7874 (0.787353) | -0.009654 | -0.97% |
-| **Macro-F1** | **0.8011** (0.801098) | 0.7906 (0.790626) | -0.010472 | -1.05% |
-| **Weighted-F1** | **0.8118** (0.811830) | 0.8014 (0.801407) | -0.010423 | -1.04% |
-| **Test Loss** | **0.1879** | 0.2031 | +0.015186 | +8.08% |
-| **Invalid Prediction Rate** | **0.0% (0/5,250)** | **0.0% (0/5,250)** | 0.000000 | 0.0% |
-| **Inference Time / Sample** | 90.26 ms | **85.75 ms** | -4.51 ms | **-5.00% (Faster)** |
-| **Total Training Runtime** | **6h 32m** (23,523s) | 6h 42m (24,129s) | +606s | +2.58% |
+### Research Question
 
-#### Key Insights from the T5 vs. FLAN-T5 Comparison:
-1. **The Instruction Token Tax:** FLAN-T5 utilizes an instruction-style input prompt (`Classify the following mental health text into exactly one category: adhd, anxiety, bipolar, bpd, depression, none, ocd, ptsd. Return only the category name. Text: `), which consumes **49 tokens**. Under a fixed budget of `MAX_INPUT = 128`, only **79 tokens** remain for the user's narrative. T5-Small used the concise prefix `classify mental health: ` (5 tokens), leaving **123 tokens** (55% more context) for narrative evidence. For complex psychiatric posts, truncating 44 tokens of narrative directly degraded classification accuracy.
-2. **Instruction Pretraining vs. Full Fine-Tuning:** While instruction tuning provides dramatic benefits for zero-shot and few-shot generalization, its advantage diminishes when performing **full supervised fine-tuning across 41,875 domain-specific examples**. The standard base architecture (T5-v1.1) adapts directly to the domain's loss landscape without prior bias toward general-purpose instruction templates.
-3. **Inference Latency Advantage:** FLAN-T5-Small achieved a slightly faster inference latency (85.75 ms vs. 90.26 ms), likely because instruction-tuning encouraged sharper initial token probabilities on target label names, reducing decoder exploration entropy.
-4. **Perfect Structural Compliance:** Both generative models achieved a **0.0% invalid rate** (0 out of 5,250 test samples produced words outside the 8 permitted classes), demonstrating that seq2seq fine-tuning provides 100% reliable closed-vocabulary output.
+How effectively can different transformer architectures classify mental health-related social media text, and how does removing explicit condition-related keywords affect their classification performance?
 
 ---
 
-### 4.3 Per-Class Breakdown (All 6 Models)
+## Dataset
 
-#### Per-Class F1-Score
-| Class | Support | BERT-base | RoBERTa-base | OPT-125M | SmolLM2-135M | T5-v1.1-Small | FLAN-T5-Small |
-|---|---|---|---|---|---|---|---|
-| **ADHD** | 785 | 0.8956 | **0.9066** | 0.8932 | 0.9043 | 0.8620 | 0.8416 |
-| **Anxiety** | 697 | 0.7935 | 0.8081 | 0.8091 | **0.8128** | 0.7643 | 0.7473 |
-| **Bipolar** | 443 | 0.7723 | 0.7767 | 0.7683 | **0.7813** | 0.7124 | 0.7089 |
-| **BPD** | 708 | 0.7834 | 0.7811 | **0.7892** | 0.7861 | 0.7210 | 0.7061 |
-| **Depression** | 613 | 0.7581 | **0.7678** | 0.7644 | 0.7662 | 0.7009 | 0.7009 |
-| **Control (`none`)** | 867 | **0.9942** | 0.9914 | 0.9925 | 0.9925 | 0.9874 | 0.9880 |
-| **OCD** | 509 | 0.8811 | 0.8809 | **0.8865** | 0.8724 | 0.8574 | 0.8350 |
-| **PTSD** | 628 | **0.8509** | 0.8365 | 0.8351 | 0.8402 | 0.8034 | 0.7973 |
+The project uses labelled mental health-related social media text, primarily obtained from Reddit.
 
-#### Per-Class Recall (Sensitivity)
-| Class | Support | BERT-base | RoBERTa-base | OPT-125M | SmolLM2-135M | T5-v1.1-Small | FLAN-T5-Small |
-|---|---|---|---|---|---|---|---|
-| **ADHD** | 785 | 0.8854 | 0.8968 | **0.9006** | 0.8904 | 0.8471 | 0.8395 |
-| **Anxiety** | 697 | 0.8106 | 0.8063 | 0.8207 | **0.8379** | 0.7862 | 0.7848 |
-| **Bipolar** | 443 | 0.7540 | 0.7540 | 0.7449 | **0.7540** | 0.6569 | 0.6569 |
-| **BPD** | 708 | 0.7712 | 0.7839 | **0.7853** | 0.7684 | 0.7119 | 0.6751 |
-| **Depression** | 613 | 0.7847 | 0.7928 | 0.7700 | 0.7700 | **0.8124** | 0.7912 |
-| **Control (`none`)** | 867 | **0.9954** | 0.9931 | 0.9931 | 0.9931 | 0.9919 | 0.9942 |
-| **OCD** | 509 | 0.8880 | 0.8861 | 0.8900 | **0.9136** | 0.8212 | 0.8055 |
-| **PTSD** | 628 | **0.8360** | 0.8312 | 0.8264 | 0.8328 | 0.7484 | 0.7516 |
+The dataset was cleaned and divided into training, validation and testing partitions. Cross-partition overlaps were removed to reduce the risk of data leakage.
 
-#### Per-Class Precision (Positive Predictive Value)
-| Class | Support | BERT-base | RoBERTa-base | OPT-125M | SmolLM2-135M | T5-v1.1-Small | FLAN-T5-Small |
-|---|---|---|---|---|---|---|---|
-| **ADHD** | 785 | 0.9061 | 0.9167 | 0.8860 | **0.9185** | 0.8773 | 0.8438 |
-| **Anxiety** | 697 | 0.7772 | **0.8098** | 0.7978 | 0.7892 | 0.7436 | 0.7132 |
-| **Bipolar** | 443 | 0.7915 | 0.8010 | 0.7933 | **0.8107** | 0.7781 | 0.7698 |
-| **BPD** | 708 | 0.7959 | 0.7784 | 0.7932 | **0.8047** | 0.7304 | 0.7399 |
-| **Depression** | 613 | 0.7332 | 0.7443 | 0.7588 | **0.7625** | 0.6163 | 0.6291 |
-| **Control (`none`)** | 867 | **0.9931** | 0.9897 | 0.9919 | 0.9919 | 0.9829 | 0.9818 |
-| **OCD** | 509 | 0.8743 | 0.8757 | 0.8830 | 0.8348 | **0.8970** | 0.8668 |
-| **PTSD** | 628 | 0.8663 | 0.8419 | 0.8439 | 0.8476 | **0.8672** | 0.8489 |
+### Dataset Distribution
+
+| Dataset Split | Number of Samples | Approximate Percentage |
+|---|---:|---:|
+| Training | 41,875 | 80% |
+| Validation | 5,243 | 10% |
+| Testing | 5,250 | 10% |
+| **Total** | **52,368** | **100%** |
+
+### Target Classes
+
+The classification task consists of eight mutually exclusive categories.
+
+| Class Label | Description |
+|---|---|
+| `adhd` | Attention-Deficit/Hyperactivity Disorder |
+| `anxiety` | Anxiety-related discourse |
+| `bipolar` | Bipolar Disorder-related discourse |
+| `bpd` | Borderline Personality Disorder |
+| `depression` | Depression-related discourse |
+| `none` | General or non-condition-related text |
+| `ocd` | Obsessive-Compulsive Disorder |
+| `ptsd` | Post-Traumatic Stress Disorder |
+
+The labels describe categories of textual content and do not establish clinical diagnoses.
+
+### Test Set Class Distribution
+
+| Class | Number of Samples |
+|---|---:|
+| ADHD | 785 |
+| Anxiety | 697 |
+| Bipolar | 443 |
+| BPD | 708 |
+| Depression | 613 |
+| None | 867 |
+| OCD | 509 |
+| PTSD | 628 |
+| **Total** | **5,250** |
+
+### Data Preprocessing
+
+The preprocessing pipeline includes:
+
+- Text cleaning and preparation
+- Removal of overlapping records across dataset partitions
+- Label standardization
+- Stratified dataset partitioning
+- Model-specific tokenization
+- Input padding and truncation
+- Storage of processed datasets in Apache Parquet format
+
+### Processed Dataset Files
+
+| File | Description |
+|---|---|
+| `processed/train_clean.parquet` | Training dataset |
+| `processed/validation_clean.parquet` | Validation dataset |
+| `processed/test_clean.parquet` | Held-out testing dataset |
 
 ---
 
-## 5. Confusion Matrix & Diagnostic Error Analysis
+## Implemented Models
 
-Detailed analysis of the test confusion matrices reveals remarkable consistency across deep learning architectures:
+Six transformer models were selected to represent three major architectural families.
 
+| Model | Architecture | Parameters | Maximum Sequence Length |
+|---|---|---:|---:|
+| BERT-base | Encoder-Only | 110M | 512 |
+| RoBERTa-base | Encoder-Only | 125M | 512 |
+| OPT-125M | Decoder-Only | 125.2M | 512 |
+| SmolLM2-135M | Decoder-Only | 134.5M | 512 |
+| T5-v1.1-Small | Encoder-Decoder | 76.9M | 128 |
+| FLAN-T5-Small | Encoder-Decoder | 76.9M | 128 |
+
+### Encoder-Only Models
+
+- BERT-base
+- RoBERTa-base
+
+These models use bidirectional self-attention to generate contextual text representations. A sequence classification head produces predictions across the eight target categories.
+
+### Decoder-Only Models
+
+- OPT-125M
+- SmolLM2-135M
+
+These models use causal self-attention and are adapted for sequence classification using a classification head over the final non-padding token representation.
+
+### Encoder-Decoder Models
+
+- T5-v1.1-Small
+- FLAN-T5-Small
+
+These models implement classification as a text-to-text generation task, where the model generates the predicted class label.
+
+T5 uses a concise task prefix, while FLAN-T5 uses an instruction-based prompt.
+
+---
+
+## System Workflow
+
+```mermaid
+flowchart TD
+    A[Social Media Dataset] --> B[Data Cleaning and Preprocessing]
+    B --> C[Training, Validation and Test Split]
+
+    C --> D[Encoder-Only Models]
+    C --> E[Decoder-Only Models]
+    C --> F[Encoder-Decoder Models]
+
+    D --> D1[BERT-base]
+    D --> D2[RoBERTa-base]
+
+    E --> E1[OPT-125M]
+    E --> E2[SmolLM2-135M]
+
+    F --> F1[T5-v1.1-Small]
+    F --> F2[FLAN-T5-Small]
+
+    D1 --> G[Model Fine-Tuning]
+    D2 --> G
+    E1 --> G
+    E2 --> G
+    F1 --> G
+    F2 --> G
+
+    G --> H[Baseline Evaluation]
+    H --> I[Six-Model Performance Comparison]
+
+    H --> J[Select Three Representative Models]
+    J --> K[Keyword Masking Experiment]
+    K --> L[Masked Text Evaluation]
+    L --> M[Robustness Analysis]
+
+    I --> N[Final Results and Conclusions]
+    M --> N
 ```
-Test Confusion Matrix Summary (True Rows vs Predicted Columns)
-
---- SmolLM2-135M (Top Overall Architecture) ---
-            adhd  anxiety  bipolar  bpd  depression  none  ocd  ptsd
-adhd         699       20       11   16          12     1   17     9
-anxiety       17      584       11   14          31     0   18    22
-bipolar       15       21      334   26          25     2    9    11
-bpd            9       38       24  544          48     1   22    22
-depression    14       31       18   43         472     2   11    22
-none           1        0        0    0           2   861    3     0
-ocd            5       17        4    4           6     0  465     8
-ptsd           1       29       10   29          23     1   12   523
-
---- RoBERTa-base (Top Encoder Architecture) ---
-            adhd  anxiety  bipolar  bpd  depression  none  ocd  ptsd
-adhd         704       14       14   19          17     1    8     8
-anxiety       16      562       10   26          35     0   21    27
-bipolar       18       20      334   24          31     2    4    10
-bpd           10       25       26  555          57     2   13    20
-depression    11       24       16   46         486     3    7    20
-none           1        0        0    0           2   861    2     1
-ocd            4       23        6    7           6     0  451    12
-ptsd           4       26       11   36          19     1    9   522
-
---- T5-v1.1-Small (Encoder-Decoder Baseline) ---
-            adhd  anxiety  bipolar  bpd  depression  none  ocd  ptsd  invalid
-adhd         665       30       11   24          36     4    8     7        0
-anxiety       22      548       12   26          59     1   11    18        0
-bipolar       27       26      291   29          55     3    6     6        0
-bpd           17       33       24  504          95     3   11    21        0
-depression    13       29       13   40         498     3    4    13        0
-none           1        3        1    0           0   860    1     1        0
-ocd            9       39        7   17          13     0  418     6        0
-ptsd           4       29       15   50          52     1    7   470        0
-
---- FLAN-T5-Small (Instruction-Tuned Encoder-Decoder) ---
-            adhd  anxiety  bipolar  bpd  depression  none  ocd  ptsd  invalid
-adhd         659       31       14   26          37     5    8     5        0
-anxiety       32      547       11   27          46     2   19    13        0
-bipolar       26       31      291   27          50     3    5    10        0
-bpd           23       43       25  478          97     2   13    27        0
-depression    19       35       13   33         485     2    8    18        0
-none           2        3        0    0           0   862    0     0        0
-ocd           12       40        5   15          16     0  410    11        0
-ptsd           8       37       19   40          40     2   10   472        0
-```
-
-### Critical Clinical Confusions
-
-1. **BPD vs. Depression / Anxiety:** Borderline Personality Disorder produced the widest spread of misclassifications across all models. BPD posts share vocabulary reflecting severe affective instability, chronic emptiness, and crisis episodes, leading models to predict `depression` (48–61 cases in discriminative models; 95 in T5; 97 in FLAN-T5) or `anxiety` (25–38 cases in discriminative models; 33 in T5; 43 in FLAN-T5).
-2. **Anxiety vs. Depression Axis:** An established psychiatric comorbidity, anxiety and depression frequently co-occur in self-reports. All models exhibited bidirectional confusion (~31–35 anxiety instances misclassified as depression; ~24–35 depression instances misclassified as anxiety).
-3. **Bipolar vs. Depression:** Posts from individuals experiencing the depressive pole of bipolar disorder are frequently misclassified as unipolar depression (25–31 cases in discriminative models; 55 in T5; 50 in FLAN-T5) due to identical depressive symptom reporting without explicit mania markers.
-4. **Generative Over-Prediction of Depression:** Both T5-v1.1-Small and FLAN-T5-Small exhibited elevated recall for depression (~79–81%) but diminished precision (~61–63%). In seq2seq text generation without fixed logit competition margins, "depression" functions as a semantic attractor for ambiguous emotional distress language.
-5. **Control (`none`) Robustness:** The healthy control group exhibited exceptional isolation: models achieved >98.7%–99.4% F1, proving that models are not merely reacting to informal internet slang or general negativity, but specific psychiatric symptom clusters.
-6. **Zero Invalid Outputs:** Neither T5-v1.1 nor FLAN-T5 generated a single invalid token (0 out of 5,250 test samples), proving that generative seq2seq models reliably learn closed-set label constraints under fine-tuning.
 
 ---
 
-## 6. Architectural Insights & Discussion
+## Technologies Used
 
-```
-              ┌───────────────────────────────────────────────────────────┐
-              │                 Transformer Architectures                 │
-              └───────┬───────────────────┬───────────────────┬───────────┘
-                      │                   │                   │
-            Encoder-Only            Decoder-Only         Encoder-Decoder
-            [BERT, RoBERTa]        [OPT, SmolLM2]      [T5-v1.1, FLAN-T5]
-                   │                      │                   │
-           Bidirectional            Causal Token        Autoregressive
-            CLS Pooling              End-Pooling         Text-to-Text
-```
-
-### 1. Encoder-Only Models (BERT & RoBERTa)
-- **Strengths:** Bidirectional self-attention enables every token to attend to preceding and following context simultaneously. This yields sharp decision boundaries with a linear classification head over the pooled representation.
-- **Efficiency:** The direct linear head requires only one forward pass without autoregressive loop overhead, delivering the lowest inference latency (~12 ms/sample).
-- **RoBERTa vs. BERT:** RoBERTa's dynamic masking, larger mini-batches, byte-level BPE, and removal of Next Sentence Prediction (NSP) yielded a +0.25% gain in accuracy and +0.25% gain in Macro-F1 over standard BERT.
-
-### 2. Decoder-Only Models (OPT & SmolLM2)
-- **Strengths:** Causal left-to-right attention models are typically used for text generation, but when fine-tuned as sequence classifiers using the final non-padded token representation, they demonstrated remarkable representation power.
-- **SmolLM2 Breakthrough:** Despite its compact footprint (134.5M parameters), SmolLM2-135M surpassed all baselines. Its 30-layer deep architecture, Grouped-Query Attention (GQA), and pretraining on curated high-quality synthetic and educational corpora (SmolLM dataset) provided superior semantic representations.
-- **Latency Tradeoff:** Decoder models required ~27.7 ms/sample for inference, approximately 2.3× slower than RoBERTa, but remained comfortably within real-time limits.
-
-### 3. Standard Encoder-Decoder (T5-v1.1-Small)
-- **Strengths:** Extremely parameter-efficient (76.9M parameters; ~40% fewer parameters than BERT/RoBERTa). Reformulating classification into text-to-text generation (`classify mental health: <text>` $\rightarrow$ `<label>`) provides open-ended flexibility.
-- **Generative Reliability:** T5 produced **zero invalid classifications** across 5,250 test evaluations (100% adherence to the valid label vocabulary).
-- **Limitations:** Autoregressive token-by-token generation is computationally demanding (~90.3 ms/sample, ~7.5× slower than RoBERTa). Without explicit discriminative cross-entropy margins between fixed logits, the model suffered on subtle boundaries, resulting in an ~0.04 drop in Macro-F1 compared to RoBERTa.
-
-### 4. Instruction-Tuned Encoder-Decoder (FLAN-T5-Small)
-- **Design Philosophy:** FLAN-T5 incorporates multi-task instruction pretraining across hundreds of datasets. For classification, it responds naturally to structured prompts containing explicit task directives and candidate classes.
-- **Empirical Findings:** FLAN-T5-Small achieved **80.08%** accuracy and **0.7906** Macro-F1. While slightly below T5-v1.1-Small (-1.05% Macro-F1), it achieved a 5% faster inference latency (85.75 ms/sample) and maintained a perfect 0.0% invalid rate.
-- **Token Budget Tradeoff:** The instructional prompt adds 49 tokens to the sequence, leaving 79 tokens for user narrative under `MAX_INPUT = 128`. In contrast, T5-Small's 5-token prefix preserved 123 tokens. This demonstrates that in length-constrained settings, verbose instruction templates can incur an **information truncation penalty** on long narrative classification tasks.
+| Technology | Purpose |
+|---|---|
+| Python | Primary programming language |
+| PyTorch | Deep learning and model fine-tuning |
+| Hugging Face Transformers | Pretrained transformer models and tokenizers |
+| Scikit-learn | Classification metrics and evaluation |
+| Pandas | Dataset preparation and analysis |
+| NumPy | Numerical computation |
+| Matplotlib | Experimental result visualization |
+| Apache Parquet | Processed dataset storage |
+| NVIDIA CUDA | GPU-accelerated computation |
+| Jupyter Notebook | Exploratory data analysis |
+| Git and GitHub | Version control and repository management |
 
 ---
 
-## 7. Computational Cost & Hardware Feasibility
+## Experimental Setup
 
-All experiments were executed locally on an entry-level laptop workstation:
-- **GPU:** NVIDIA GeForce RTX 3050 Laptop GPU (4 GB GDDR6 VRAM, Ampere Architecture, Compute Capability 8.6)
-- **Host System:** Windows 11, Python 3.12, PyTorch 2.14.0+cu130, Hugging Face Transformers 5.17.0
+All experiments were conducted locally using consumer-grade computing hardware.
 
-| Model | Batch Size (Physical / Effective) | Precision | Peak Allocated VRAM | Peak Reserved VRAM | Training Time (3 Epochs) | Inference Throughput |
-|---|---|---|---|---|---|---|
-| **BERT-base** | 2 / 16 | FP16 AMP | 1,840 MB | 2,150 MB | 1.73 hours | ~80.9 samples/sec |
-| **RoBERTa-base** | 2 / 16 | FP16 AMP | 1,910 MB | 2,210 MB | **1.70 hours** | **~82.5 samples/sec** |
-| **OPT-125M** | 2 / 16 | FP16 AMP | 1,780 MB | 2,050 MB | 2.93 hours | ~36.0 samples/sec |
-| **SmolLM2-135M** | 2 / 16 | FP16 AMP + GC | 1,750 MB | 2,020 MB | 5.49 hours | ~36.0 samples/sec |
-| **T5-v1.1-Small** | 1 / 8 | **BF16 + GC** | **1,484 MB** | **1,634 MB** | 6.53 hours | ~11.1 samples/sec |
-| **FLAN-T5-Small** | 1 / 8 | **BF16 + GC** | **1,484 MB** | **1,626 MB** | 6.70 hours | ~11.7 samples/sec |
+| Component | Specification |
+|---|---|
+| Operating System | Windows 11 |
+| Programming Language | Python 3.12 |
+| GPU | NVIDIA GeForce RTX 3050 Laptop GPU |
+| GPU Memory | 4 GB VRAM |
+| GPU Architecture | NVIDIA Ampere |
+| GPU Acceleration | CUDA |
+| Deep Learning Framework | PyTorch |
+| Transformer Library | Hugging Face Transformers |
+| Optimizer | AdamW |
+| Training Method | Full Supervised Fine-Tuning |
+| Evaluation Strategy | Fixed Train/Validation/Test Split |
+| Primary Evaluation Metric | Macro-F1 |
+| Random Seed | 42 |
 
-*Optimization Takeaways:*
-- **BF16 vs. FP16 for T5 Architectures:** Standard FP16 mixed precision causes catastrophic numerical overflow (`NaN` loss) in T5 due to RMSNorm scaling without additive biases. BFloat16 (`torch.bfloat16`) provided completely stable training on the RTX 3050.
-- **VRAM Envelope:** Gradient accumulation (accumulating 8 steps) combined with memory-efficient gradient checkpointing (`use_cache = False`) allowed training all models within 2.2 GB of VRAM, well within the 4 GB hardware ceiling.
+Mixed-precision training, gradient accumulation and gradient checkpointing were utilized where required to manage limited GPU memory.
 
 ---
 
-## 8. Repository Structure
+## Training Configuration
 
-```
+All six models were fine-tuned for three epochs using their respective pretrained weights.
+
+| Configuration | Encoder-Only | Decoder-Only | Encoder-Decoder |
+|---|---|---|---|
+| Epochs | 3 | 3 | 3 |
+| Optimizer | AdamW | AdamW | AdamW |
+| Physical Batch Size | 2 | 2 | 1 |
+| Gradient Accumulation | 8 | 8 | 8 |
+| Effective Batch Size | 16 | 16 | 8 |
+| Mixed Precision | FP16 | FP16 | BF16 |
+| Maximum Sequence Length | 512 | 512 | 128 |
+| Checkpoint Selection | Validation Macro-F1 | Validation Macro-F1 | Validation Macro-F1 |
+| Random Seed | 42 | 42 | 42 |
+
+### Training Features
+
+- Full supervised fine-tuning
+- Mixed-precision training
+- Gradient accumulation
+- Gradient checkpointing where required
+- Learning-rate scheduling with warmup
+- Periodic checkpoint saving
+- Checkpoint-based training resumption
+- Validation-based model selection
+
+---
+
+## Model Evaluation
+
+All six transformer models were evaluated on the same held-out test dataset containing 5,250 samples.
+
+The following metrics were used:
+
+| Metric | Purpose |
+|---|---|
+| Accuracy | Overall proportion of correct predictions |
+| Macro Precision | Average precision across all classes |
+| Macro Recall | Average recall across all classes |
+| Macro-F1 | Equal-weighted average F1 across all classes |
+| Weighted-F1 | F1-score weighted by class frequency |
+| Per-Class F1 | Classification performance for individual categories |
+| Confusion Matrix | Identification of inter-class classification errors |
+| Training Duration | Computational cost of fine-tuning |
+| Inference Latency | Average prediction time per sample |
+| Invalid Prediction Rate | Validation of generated class labels |
+
+Macro-F1 was selected as the primary metric because it assigns equal importance to all eight categories regardless of class frequency.
+
+---
+
+## Experimental Results
+
+### Overall Six-Model Performance
+
+| Model | Validation Macro-F1 | Test Accuracy | Macro Precision | Macro Recall | Macro-F1 | Weighted-F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| BERT-base | 0.8551 | 84.97% | 0.8422 | 0.8406 | 0.8411 | 0.8500 |
+| RoBERTa-base | **0.8618** | 85.24% | 0.8447 | 0.8430 | 0.8436 | 0.8526 |
+| OPT-125M | 0.8552 | 85.14% | 0.8435 | 0.8414 | 0.8423 | 0.8512 |
+| SmolLM2-135M | 0.8531 | **85.37%** | **0.8450** | **0.8450** | **0.8445** | **0.8535** |
+| T5-v1.1-Small | 0.8016 | 81.03% | 0.8116 | 0.7970 | 0.8011 | 0.8118 |
+| FLAN-T5-Small | 0.7966 | 80.08% | 0.7992 | 0.7874 | 0.7906 | 0.8014 |
+
+### Performance Ranking
+
+| Rank | Model | Test Macro-F1 |
+|---:|---|---:|
+| 1 | SmolLM2-135M | 0.8445 |
+| 2 | RoBERTa-base | 0.8436 |
+| 3 | OPT-125M | 0.8423 |
+| 4 | BERT-base | 0.8411 |
+| 5 | T5-v1.1-Small | 0.8011 |
+| 6 | FLAN-T5-Small | 0.7906 |
+
+SmolLM2-135M achieved the highest test accuracy and Macro-F1, while RoBERTa-base achieved the highest validation Macro-F1.
+
+The small performance differences between the four encoder-only and decoder-only models should not be interpreted as statistically significant without further analysis.
+
+### Per-Class F1-Score
+
+| Class | BERT | RoBERTa | OPT | SmolLM2 | T5 | FLAN-T5 |
+|---|---:|---:|---:|---:|---:|---:|
+| ADHD | 0.8956 | **0.9066** | 0.8932 | 0.9043 | 0.8620 | 0.8416 |
+| Anxiety | 0.7935 | 0.8081 | 0.8091 | **0.8128** | 0.7643 | 0.7473 |
+| Bipolar | 0.7723 | 0.7767 | 0.7683 | **0.7813** | 0.7124 | 0.7089 |
+| BPD | 0.7834 | 0.7811 | **0.7892** | 0.7861 | 0.7210 | 0.7061 |
+| Depression | 0.7581 | **0.7678** | 0.7644 | 0.7662 | 0.7009 | 0.7009 |
+| None | **0.9942** | 0.9914 | 0.9925 | 0.9925 | 0.9874 | 0.9880 |
+| OCD | 0.8811 | 0.8809 | **0.8865** | 0.8724 | 0.8574 | 0.8350 |
+| PTSD | **0.8509** | 0.8365 | 0.8351 | 0.8402 | 0.8034 | 0.7973 |
+
+### Confusion Matrix Analysis
+
+Confusion matrices were generated for all six models to examine classification errors.
+
+Common misclassification patterns were observed between:
+
+- Depression and Anxiety
+- BPD and Depression
+- Bipolar Disorder and Depression
+- BPD and Anxiety
+
+These errors may arise from overlapping linguistic patterns and similar descriptions of emotional experiences.
+
+The `none` category achieved consistently high F1-scores across all six models.
+
+Both encoder-decoder models generated valid class labels for all 5,250 test samples, resulting in a 0% invalid prediction rate.
+
+---
+
+## Computational Performance
+
+Training duration and inference latency were evaluated alongside classification performance.
+
+| Model | Training Duration | Inference Latency |
+|---|---:|---:|
+| BERT-base | 1 h 44 min | 12.4 ms/sample |
+| RoBERTa-base | **1 h 42 min** | **12.1 ms/sample** |
+| OPT-125M | 2 h 56 min | 27.7 ms/sample |
+| SmolLM2-135M | 5 h 29 min | 27.7 ms/sample |
+| T5-v1.1-Small | 6 h 32 min | 90.3 ms/sample |
+| FLAN-T5-Small | 6 h 42 min | 85.8 ms/sample |
+
+### Computational Observations
+
+- RoBERTa-base achieved the shortest training duration and lowest inference latency.
+- SmolLM2-135M achieved the highest classification performance but required longer training.
+- Decoder-only models demonstrated competitive classification performance.
+- Encoder-decoder models contained fewer parameters but required longer inference times.
+- Autoregressive label generation contributed to the increased inference latency of T5 and FLAN-T5.
+- All six models were successfully trained using a 4 GB laptop GPU.
+
+These results demonstrate that parameter count alone does not determine computational efficiency.
+
+---
+
+## Keyword Masking Experiment
+
+An additional ablation study was conducted to investigate the influence of explicit mental health condition-related keywords on model predictions.
+
+### Selected Models
+
+One representative model was selected from each architectural family.
+
+| Architecture | Selected Model |
+|---|---|
+| Encoder-Only | RoBERTa-base |
+| Decoder-Only | SmolLM2-135M |
+| Encoder-Decoder | FLAN-T5-Small |
+
+### Experimental Methodology
+
+1. Prepare a list of explicit mental health condition-related keywords.
+2. Identify test samples containing the selected keywords.
+3. Mask the identified keywords in the test dataset.
+4. Preserve the original ground-truth labels.
+5. Evaluate the previously trained models without additional fine-tuning.
+6. Compare original and masked classification performance.
+7. Analyze changes in individual predictions.
+
+### Illustrative Example
+
+**Original Text:**
+
+> My anxiety makes it difficult for me to attend social gatherings.
+
+**Masked Text:**
+
+> My [MASK] makes it difficult for me to attend social gatherings.
+
+This example illustrates the masking concept. The experimental implementation is defined in the corresponding masking scripts.
+
+### Masking Statistics
+
+| Description | Number of Samples |
+|---|---:|
+| Total Test Samples | 5,250 |
+| Modified Samples | 2,385 |
+| Unmodified Samples | 2,865 |
+| Percentage Modified | 45.43% |
+
+Two evaluation settings were considered:
+
+- **Full Test Set:** All 5,250 test samples.
+- **Modified Subset:** Only the 2,385 samples affected by keyword masking.
+
+### Full Test Set Results
+
+| Model | Original Macro-F1 | Masked Macro-F1 | Macro-F1 Drop |
+|---|---:|---:|---:|
+| SmolLM2-135M | 0.8445 | **0.7241** | **0.1204** |
+| RoBERTa-base | 0.8436 | 0.7059 | 0.1377 |
+| FLAN-T5-Small | 0.7906 | 0.6467 | 0.1439 |
+
+All three models demonstrated lower classification performance after keyword masking.
+
+### Modified Subset Results
+
+| Model | Original Macro-F1 | Masked Macro-F1 | Macro-F1 Drop |
+|---|---:|---:|---:|
+| SmolLM2-135M | 0.9335 | **0.6587** | **0.2749** |
+| RoBERTa-base | 0.9157 | 0.6218 | 0.2939 |
+| FLAN-T5-Small | 0.8265 | 0.5189 | 0.3076 |
+
+The modified subset provides a more focused evaluation of masking effects because it excludes unchanged text samples.
+
+Macro-F1 reductions are reported using the recorded experimental values. Minor differences may occur when subtracting rounded scores.
+
+### Prediction Changes
+
+| Model | Total Changed Predictions | Correct to Incorrect | Incorrect to Correct |
+|---|---:|---:|---:|
+| SmolLM2-135M | 730 | 649 | 46 |
+| RoBERTa-base | 824 | 730 | 44 |
+| FLAN-T5-Small | 813 | 738 | 34 |
+
+For all three models, the number of correct predictions becoming incorrect was substantially higher than the number of incorrect predictions becoming correct.
+
+Total changed predictions also include transitions between different incorrect class labels.
+
+### Observed Robustness Ranking
+
+| Rank | Model | Robustness to Keyword Masking |
+|---:|---|---|
+| 1 | SmolLM2-135M | Highest |
+| 2 | RoBERTa-base | Intermediate |
+| 3 | FLAN-T5-Small | Lowest |
+
+SmolLM2-135M retained the highest masked Macro-F1 and experienced the smallest performance reduction in both evaluation settings.
+
+### Input Length and Tokenization Analysis
+
+| Model | Maximum Input Length | Modified Samples Affecting Tokenized Input |
+|---|---:|---:|
+| SmolLM2-135M | 512 | Not measured |
+| RoBERTa-base | 512 | 2,372 / 2,385 |
+| FLAN-T5-Small | 128 | 1,863 / 2,385 |
+
+For FLAN-T5-Small, 522 modified samples produced identical tokenized inputs before and after keyword masking.
+
+This indicates that masking some keywords did not alter the actual input visible to the model, highlighting the importance of sequence-length limitations.
+
+---
+
+## Key Findings
+
+### 1. SmolLM2-135M Achieved the Highest Test Performance
+
+SmolLM2-135M achieved:
+
+- Test Accuracy: 85.37%
+- Test Macro-F1: 0.8445
+- Weighted-F1: 0.8535
+
+It also demonstrated the highest observed robustness to keyword masking among the three selected models.
+
+### 2. RoBERTa-base Offered the Best Computational Efficiency
+
+RoBERTa-base achieved competitive classification performance while providing:
+
+- Training Duration: Approximately 1 hour and 42 minutes
+- Inference Latency: Approximately 12.1 ms/sample
+- Validation Macro-F1: 0.8618
+
+It provided a favorable balance between computational efficiency and classification performance.
+
+### 3. Encoder-Decoder Models Demonstrated Computational Trade-Offs
+
+T5 and FLAN-T5 contained fewer parameters than the encoder-only and decoder-only models but required longer inference times.
+
+Both models generated valid output labels for every test sample.
+
+### 4. Instruction Tuning Did Not Improve Classification Performance
+
+T5-v1.1-Small achieved a Macro-F1 of 0.8011, while FLAN-T5-Small achieved 0.7906.
+
+FLAN-T5's longer instruction prompt consumed approximately 49 tokens of its 128-token input budget, potentially reducing the amount of original text available for classification.
+
+Prompt length, pretraining differences and input truncation may have contributed to the observed performance difference.
+
+### 5. Explicit Condition Keywords Strongly Influence Predictions
+
+All three models experienced substantial performance degradation after keyword masking.
+
+On the modified subset, Macro-F1 decreased by approximately 0.27–0.31 points.
+
+### 6. Classification Accuracy Does Not Guarantee Robustness
+
+High performance on the original dataset does not necessarily imply reliable classification when explicit diagnostic terminology is unavailable.
+
+The masking experiment demonstrates keyword sensitivity rather than directly measuring contextual understanding.
+
+---
+
+## Repository Structure
+
+```text
 Major - 1/
-├── README.md                            # Comprehensive multi-model benchmark report
-├── requirements.txt                     # Pinned project dependencies
 │
-├── processed/                           # Canonical, leak-free parquet datasets
-│   ├── train_clean.parquet              # 41,875 training examples
-│   ├── validation_clean.parquet         # 5,243 validation examples
-│   └── test_clean.parquet               # 5,250 test examples
+├── processed/
+│   ├── train_clean.parquet
+│   ├── validation_clean.parquet
+│   └── test_clean.parquet
 │
-├── scripts/                             # Independent, reproducible training pipelines
-│   ├── train_bert_baseline.py           # BERT-base training & evaluation
-│   ├── train_roberta_baseline.py        # RoBERTa-base training & evaluation
-│   ├── train_opt125m.py                 # OPT-125M decoder training & evaluation
-│   ├── train_smollm2_135m.py            # SmolLM2-135M decoder training & evaluation
-│   ├── train_t5_small.py                # T5-v1.1-Small text-to-text pipeline
-│   ├── evaluate_t5_small.py             # Standalone T5 checkpoint evaluation script
-│   └── train_flan_t5_small.py           # FLAN-T5-Small instruction-tuned pipeline
+├── notebooks/
+│   └── Exploratory data analysis notebooks
 │
-├── results/                             # Consolidated empirical metrics and artifacts
-│   ├── three_model_comparison.csv       # BERT, RoBERTa, OPT comparison
-│   ├── four_model_comparison.csv        # BERT, RoBERTa, OPT, SmolLM2 comparison
-│   ├── five_model_comparison.csv        # BERT, RoBERTa, OPT, SmolLM2, T5 comparison
-│   ├── six_model_comparison.csv         # Complete 6-model comparison table
-│   │
-│   ├── bert_baseline/                   # BERT metrics, classification reports, plots
-│   ├── roberta_baseline/                # RoBERTa metrics, classification reports, plots
-│   ├── opt_125m_baseline/               # OPT metrics, classification reports, plots
-│   ├── smollm2_135m_baseline/           # SmolLM2 metrics, classification reports, plots
-│   ├── t5_small_baseline/               # T5-Small metrics, predictions, and all 6 plots
-│   └── flan_t5_small_baseline/          # FLAN-T5 metrics, comparison charts, and all 6 plots
+├── scripts/
+│   ├── train_bert_baseline.py
+│   ├── train_roberta_baseline.py
+│   ├── train_opt125m.py
+│   ├── train_smollm2_135m.py
+│   ├── train_t5_small.py
+│   ├── train_flan_t5_small.py
+│   ├── evaluate_t5_small.py
+│   ├── evaluate_roberta_masked.py
+│   ├── evaluate_smollm2_masked.py
+│   └── evaluate_flant5_masked.py
 │
-└── models/                              # Best model weights and checkpoints (git-ignored)
-    ├── bert_baseline/final/
-    ├── roberta_baseline/final/
-    ├── opt_125m_baseline/final/
-    ├── smollm2_135m_baseline/final/
-    ├── t5_small_baseline/final/
-    └── flan_t5_small_baseline/final/
+├── models/
+│   ├── bert_baseline/
+│   ├── roberta_baseline/
+│   ├── opt_125m_baseline/
+│   ├── smollm2_135m_baseline/
+│   ├── t5_small_baseline/
+│   └── flan_t5_small_baseline/
+│
+├── results/
+│   ├── eda/
+│   ├── bert_baseline/
+│   ├── roberta_baseline/
+│   ├── opt_125m_baseline/
+│   ├── smollm2_135m_baseline/
+│   ├── t5_small_baseline/
+│   ├── flan_t5_small_baseline/
+│   ├── Keyword masking evaluation results
+│   ├── three_model_comparison.csv
+│   ├── four_model_comparison.csv
+│   ├── five_model_comparison.csv
+│   └── six_model_comparison.csv
+│
+├── generate_notebook.py
+├── generate_notebook_stage2.py
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+The repository is organized into independent components for dataset preparation, model training, evaluation, checkpoint storage and comparative analysis.
+
+Large model weights, training checkpoints and virtual environment files are maintained locally and excluded from version control where applicable.
+
+---
+
+## Installation and Setup
+
+### Prerequisites
+
+- Python 3.12
+- Git
+- CUDA-compatible NVIDIA GPU recommended
+- Compatible NVIDIA GPU drivers
+- Sufficient disk space for pretrained models and checkpoints
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+```
+
+Navigate to the cloned project directory.
+
+### 2. Create a Virtual Environment
+
+```powershell
+python -m venv .venv
+```
+
+### 3. Activate the Virtual Environment
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux/macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### 4. Install Dependencies
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Ensure that the installed PyTorch build supports the CUDA version required by your GPU environment.
+
+### 5. Verify GPU Availability
+
+```python
+import torch
+
+print("PyTorch Version:", torch.__version__)
+print("CUDA Available:", torch.cuda.is_available())
+
+if torch.cuda.is_available():
+    print("GPU:", torch.cuda.get_device_name(0))
+```
+
+### 6. Prepare the Dataset
+
+Ensure the following processed dataset files are available before starting training:
+
+```text
+processed/train_clean.parquet
+processed/validation_clean.parquet
+processed/test_clean.parquet
+```
+
+Dataset availability and redistribution depend on the original dataset usage permissions.
+
+---
+
+## Model Training
+
+Each transformer model has an independent training script.
+
+### BERT-base
+
+```bash
+python scripts/train_bert_baseline.py
+```
+
+### RoBERTa-base
+
+```bash
+python scripts/train_roberta_baseline.py
+```
+
+### OPT-125M
+
+```bash
+python scripts/train_opt125m.py
+```
+
+### SmolLM2-135M
+
+```bash
+python scripts/train_smollm2_135m.py
+```
+
+### T5-v1.1-Small
+
+```bash
+python scripts/train_t5_small.py
+```
+
+### FLAN-T5-Small
+
+```bash
+python scripts/train_flan_t5_small.py
+```
+
+### Smoke Testing
+
+Smoke tests can be used to verify model loading, forward and backward passes, and GPU compatibility before full training.
+
+```bash
+python scripts/train_bert_baseline.py --smoke-test-only
+python scripts/train_roberta_baseline.py --smoke-test-only
+python scripts/train_opt125m.py --smoke-test-only
+python scripts/train_smollm2_135m.py --smoke-test-only
+python scripts/train_t5_small.py --smoke-test-only
+python scripts/train_flan_t5_small.py --smoke-test-only
+```
+
+### Resume Interrupted Training
+
+For example, FLAN-T5-Small training can be resumed from an existing checkpoint using:
+
+```bash
+python scripts/train_flan_t5_small.py --resume
+```
+
+### Evaluate Existing Checkpoints
+
+T5-v1.1-Small:
+
+```bash
+python scripts/evaluate_t5_small.py --split test --model-dir models/t5_small_baseline/final
+```
+
+FLAN-T5-Small:
+
+```bash
+python scripts/train_flan_t5_small.py --mode test
+```
+
+Saved model checkpoints must be available locally for checkpoint-based evaluation.
+
+---
+
+## Running the Keyword Masking Experiment
+
+The keyword-masking scripts evaluate previously trained models on modified test samples without additional fine-tuning.
+
+### RoBERTa-base
+
+```bash
+python scripts/evaluate_roberta_masked.py
+```
+
+### SmolLM2-135M
+
+```bash
+python scripts/evaluate_smollm2_masked.py
+```
+
+### FLAN-T5-Small
+
+```bash
+python scripts/evaluate_flant5_masked.py
+```
+
+The masking evaluation produces comparative results for:
+
+- Original test performance
+- Masked test performance
+- Modified subset performance
+- Macro-F1 reduction
+- Prediction changes
+- Classification reports and confusion matrices
+
+The recorded results are maintained in the corresponding evaluation directories.
+
+---
+
+## Experimental Outputs
+
+The experimental framework produces and maintains outputs such as:
+
+- Dataset distribution visualizations
+- Model training loss graphs
+- Validation performance graphs
+- Classification reports
+- Confusion matrices
+- Model comparison tables
+- Training duration comparisons
+- Inference latency comparisons
+- Original versus masked performance comparisons
+- Macro-F1 reduction graphs
+- Prediction transition analysis
+
+The consolidated six-model comparison is available at:
+
+```text
+results/six_model_comparison.csv
 ```
 
 ---
 
-## 9. Replication Instructions
+## Limitations
 
-### Environment Setup
-Activate the Python virtual environment with CUDA 13.0 support:
-```powershell
-.\.venv\Scripts\activate
-```
-
-### Running Verification Smoke Tests (Without Full Training)
-Each script contains a comprehensive verification mode to test forward passes, backward passes, GPU memory checks, and reload consistency in seconds:
-```powershell
-.\.venv\Scripts\python.exe scripts\train_bert_baseline.py --smoke-test-only
-.\.venv\Scripts\python.exe scripts\train_roberta_baseline.py --smoke-test-only
-.\.venv\Scripts\python.exe scripts\train_opt125m.py --smoke-test-only
-.\.venv\Scripts\python.exe scripts\train_smollm2_135m.py --smoke-test-only
-.\.venv\Scripts\python.exe scripts\train_t5_small.py --smoke-test-only
-.\.venv\Scripts\python.exe scripts\train_flan_t5_small.py --smoke-test-only
-```
-
-### Executing Full Model Training
-To train any of the models from scratch using official Hugging Face checkpoints:
-```powershell
-# 1. BERT-base (Encoder-only)
-.\.venv\Scripts\python.exe scripts\train_bert_baseline.py
-
-# 2. RoBERTa-base (Encoder-only)
-.\.venv\Scripts\python.exe scripts\train_roberta_baseline.py
-
-# 3. OPT-125M (Decoder-only)
-.\.venv\Scripts\python.exe scripts\train_opt125m.py
-
-# 4. SmolLM2-135M (Decoder-only)
-.\.venv\Scripts\python.exe scripts\train_smollm2_135m.py
-
-# 5. T5-v1.1-Small (Encoder-Decoder)
-.\.venv\Scripts\python.exe scripts\train_t5_small.py
-
-# 6. FLAN-T5-Small (Instruction-tuned Encoder-Decoder)
-.\.venv\Scripts\python.exe scripts\train_flan_t5_small.py
-```
-
-### Evaluating Existing Checkpoints
-To evaluate a saved model checkpoint against the test dataset:
-```powershell
-# Evaluate T5-Small
-.\.venv\Scripts\python.exe scripts\evaluate_t5_small.py --split test --model-dir models/t5_small_baseline/final
-
-# Evaluate FLAN-T5-Small
-.\.venv\Scripts\python.exe scripts\train_flan_t5_small.py --mode test
-```
+- The project uses social media text rather than clinically verified patient records.
+- Dataset labels may not reflect an individual's actual mental health condition.
+- Informal language and overlapping emotional expressions can cause classification errors.
+- Class imbalance may influence model performance.
+- Maximum input lengths vary across the implemented architectures.
+- Longer posts may lose important information due to truncation.
+- Keyword masking removes potentially meaningful textual information.
+- Keyword masking does not directly establish contextual understanding.
+- Only one representative model from each architecture was evaluated under keyword masking.
+- Differences in model size, pretraining and prediction mechanisms limit architecture-level generalizations.
+- Evaluation was performed using a fixed held-out dataset rather than K-Fold Cross-Validation.
+- Statistical significance and external dataset generalization require further investigation.
 
 ---
 
-## 10. Summary Conclusions & Academic Contribution
+## Future Scope
 
-1. **Architecture Recommendation:**
-   - For **latency-critical deployment** (e.g., real-time crisis triage or community moderation), **RoBERTa-base** is optimal, providing **85.24%** accuracy at **12.1 ms/sample**.
-   - For **maximum classification accuracy** where batch latency is acceptable, **SmolLM2-135M** is superior, delivering **85.37%** accuracy and **0.8445** Macro-F1.
-2. **Generative vs. Discriminative Paradigm:**
-   - While Encoder-Decoder architectures (T5, FLAN-T5) offer the conceptual elegance of unified text-to-text generation and achieved a **0.0% invalid prediction rate**, discriminative classification heads remain distinctly superior in both inference throughput (7.5× faster) and boundary discrimination on closed-set psychiatric text classification.
-3. **Instruction Tuning in Supervised In-Domain Fine-Tuning:**
-   - Pretrained instruction fine-tuning does not inherently surpass base pretraining when ample in-domain data (41,875 examples) is available for full fine-tuning.
-   - Long instructional prompts impose an **Instruction Token Tax**, consuming valuable input length tokens and truncating narrative evidence in length-constrained settings.
-4. **Reproducibility Guarantee:**
-   - All results, random seeds (42), loss trajectories, confusion matrices, and saved model weights are preserved and systematically verifiable through the enclosed scripts.
-#   L E V E R A G I N G - T R A N S F O R M E R - A R C H I T E C T U R E S - F O R - M E N T A L - H E A L T H - C L A S S I F I C A T I O N - O F - R E D D I T - P O S T S  
- 
+Potential extensions of the project include:
+
+- Evaluating larger and more diverse transformer models.
+- Performing K-Fold Cross-Validation.
+- Evaluating robustness across all six implemented models.
+- Exploring semantic filtering and contextual feature extraction.
+- Investigating per-class performance degradation after keyword masking.
+- Evaluating paraphrasing, spelling variations and indirect condition-related expressions.
+- Comparing models using consistent maximum input lengths.
+- Exploring longer-context transformer architectures.
+- Applying paired bootstrap confidence intervals and statistical significance tests.
+- Evaluating multilingual mental health-related datasets.
+- Exploring explainable AI techniques for model interpretation.
+- Investigating parameter-efficient fine-tuning techniques such as LoRA and QLoRA.
+
+---
+
+## Ethical Considerations
+
+Mental health-related textual information is sensitive and must be handled responsibly.
+
+The following considerations apply to the project:
+
+- The system is intended for academic research and experimental classification.
+- Predictions represent textual categories rather than confirmed psychiatric conditions.
+- Model outputs should not be used to label or discriminate against individuals.
+- Dataset privacy, usage permissions and applicable data-protection requirements must be respected.
+- Classification errors and potential dataset biases must be considered.
+- Experimental findings should not be generalized beyond the evaluated models and datasets.
+
+The system must not be used as a substitute for professional mental health assessment, clinical diagnosis or medical advice.
+
+---
+
+## Conclusion
+
+This project presents a comparative evaluation of six transformer models across Encoder-Only, Decoder-Only and Encoder-Decoder architectures for eight-class mental health text classification.
+
+SmolLM2-135M achieved the highest observed classification performance, while RoBERTa-base provided a favorable balance between accuracy and computational efficiency.
+
+The keyword-masking experiment demonstrated that explicit mental health condition-related terminology strongly influences model predictions. SmolLM2-135M exhibited the highest observed robustness, followed by RoBERTa-base and FLAN-T5-Small.
+
+The findings highlight the importance of evaluating language models beyond conventional classification metrics by considering computational efficiency, keyword sensitivity and robustness.
+
+The central contribution of this research is demonstrating that high classification accuracy does not necessarily guarantee robustness to the removal of explicit diagnostic keywords.
+
+---
+
+## References
+
+1. Devlin et al. (2019). BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding.
+
+2. Liu et al. (2019). RoBERTa: A Robustly Optimized BERT Pretraining Approach.
+
+3. Zhang et al. (2022). OPT: Open Pre-trained Transformer Language Models.
+
+4. Allal et al. (2025). SmolLM2: When Smol Goes Big — Data-Centric Training of a Small Language Model.
+
+5. Raffel et al. (2020). Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer.
+
+6. Chung et al. Scaling Instruction-Finetuned Language Models.
+
+7. Hugging Face Transformers Documentation:
+   https://huggingface.co/docs/transformers/
+
+8. PyTorch Documentation:
+   https://pytorch.org/docs/stable/
+
+9. Scikit-learn Documentation:
+   https://scikit-learn.org/
+
+---
+
+## Contributors
+
+University Major-1 Research Project
+
+Department of Computer Science and Engineering
+
+Academic Year: 2026–2027
+
+---
+
+## Project Status
+
+**Completed and Experimentally Evaluated**
+
+- Dataset preparation completed
+- Six transformer models implemented
+- Full supervised fine-tuning completed
+- Held-out test evaluation completed
+- Computational performance analysis completed
+- Keyword masking experiment completed
+- Comparative result analysis completed
+- Research documentation completed
+
+---
+
+Developed as part of an academic research project on Natural Language Processing, Transformer Architectures and Mental Health Text Classification.
